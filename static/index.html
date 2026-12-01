@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeniorShield — Simple SMS & WhatsApp Scam Checker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .focus-ring:focus {
+      outline: 4px solid #2563eb;
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="bg-white border-b-2 border-slate-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-blue-700 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-3z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l1.8 1.8 3.7-3.8" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            SeniorShield Checker
+          </h1>
+          <p class="text-base sm:text-lg text-slate-600">
+            Check if an SMS or WhatsApp message is safe or a scam.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="statusBadge" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          Checking model status...
+        </span>
+        <button
+          id="toggleSettingsBtn"
+          type="button"
+          class="focus-ring px-3.5 py-2 rounded-xl border-2 border-slate-300 bg-white hover:bg-slate-100 text-sm font-semibold text-slate-800"
+        >
+          Model Settings
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Collapsible Model Settings Drawer -->
+    <section id="settingsPanel" class="hidden bg-white rounded-2xl border-2 border-slate-300 p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Hugging Face & Adaption Model Settings</h2>
+        <span class="text-xs font-medium text-slate-500">Overrides .env for this browser session</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="modeSelect" class="block text-sm font-semibold text-slate-700 mb-1">Inference Mode</label>
+          <select id="modeSelect" class="focus-ring w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base bg-white">
+            <option value="demo">Demo Simulation (Instant Preview)</option>
+            <option value="hf_api">Hugging Face Inference API</option>
+            <option value="local_peft">Local PEFT + Transformers</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="finetunedModelInput" class="block text-sm font-semibold text-slate-700 mb-1">Fine-Tuned Hugging Face Model ID</label>
+          <input
+            id="finetunedModelInput"
+            type="text"
+            placeholder="e.g. your-username/seniorshield-qwen-1.5b"
+            class="focus-ring w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base"
+          />
+        </div>
+
+        <div>
+          <label for="baseModelInput" class="block text-sm font-semibold text-slate-700 mb-1">Base Model ID (for Comparison)</label>
+          <input
+            id="baseModelInput"
+            type="text"
+            placeholder="Qwen/Qwen2.5-1.5B-Instruct"
+            class="focus-ring w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base"
+          />
+        </div>
+
+        <div>
+          <label for="hfTokenInput" class="block text-sm font-semibold text-slate-700 mb-1">Hugging Face Token (optional if set in .env)</label>
+          <input
+            id="hfTokenInput"
+            type="password"
+            placeholder="hf_..."
+            class="focus-ring w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-base"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Input Card -->
+    <section class="bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-5 sm:p-7 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label for="messageInput" class="text-xl sm:text-2xl font-bold text-slate-900">
+          Step 1: Paste the message here
+        </label>
+        <button
+          id="clearBtn"
+          type="button"
+          class="focus-ring px-4 py-2 rounded-xl border-2 border-slate-300 text-base font-semibold text-slate-700 hover:bg-slate-100"
+        >
+          Clear Text
+        </button>
+      </div>
+
+      <textarea
+        id="messageInput"
+        rows="4"
+        placeholder="Paste or type the SMS or WhatsApp message you received..."
+        class="focus-ring w-full rounded-2xl border-2 border-slate-300 p-4 text-xl leading-relaxed text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white"
+      ></textarea>
+
+      <!-- Sample Messages -->
+      <div class="space-y-2">
+        <p class="text-base font-semibold text-slate-700">Or try a sample message:</p>
+        <div class="flex flex-wrap gap-2.5">
+          <button type="button" data-sample="kyc" class="sample-btn focus-ring px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 text-base font-medium">
+            Fake Bank KYC (Scam)
+          </button>
+          <button type="button" data-sample="bijli" class="sample-btn focus-ring px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 text-base font-medium">
+            Bijli Bill Hindi (Scam)
+          </button>
+          <button type="button" data-sample="callback" class="sample-btn focus-ring px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 text-base font-medium">
+            No-Link Callback (Scam)
+          </button>
+          <button type="button" data-sample="delivery" class="sample-btn focus-ring px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-base font-medium">
+            Delivery Link (Safe)
+          </button>
+          <button type="button" data-sample="balance" class="sample-btn focus-ring px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-base font-medium">
+            Bank Alert (Safe)
+          </button>
+        </div>
+      </div>
+
+      <!-- Actions & Compare Toggle -->
+      <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-200">
+        <label class="inline-flex items-center gap-3 cursor-pointer select-none p-2 rounded-xl hover:bg-slate-50">
+          <input
+            id="compareToggle"
+            type="checkbox"
+            class="w-6 h-6 rounded border-2 border-slate-400 text-blue-700 focus:ring-blue-600"
+          />
+          <span class="text-lg font-semibold text-slate-800">
+            Compare vs Base Model
+            <span class="block text-sm font-normal text-slate-600">
+              Show why our fine-tuned Adaption model beats the untuned model
+            </span>
+          </span>
+        </label>
+
+        <button
+          id="checkBtn"
+          type="button"
+          class="focus-ring w-full sm:w-auto px-8 py-4 rounded-2xl bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white text-xl font-bold shadow-md transition flex items-center justify-center gap-3"
+        >
+          <span id="checkBtnText">Check Message</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Error Banner -->
+    <section id="errorBanner" class="hidden rounded-2xl border-2 border-red-400 bg-red-50 p-5 text-red-900 text-lg font-medium"></section>
+
+    <!-- Result Card -->
+    <section id="resultSection" class="hidden space-y-6" aria-live="polite">
+      <div id="verdictCard" class="rounded-3xl border-4 p-6 sm:p-8 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div id="verdictIcon" class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0"></div>
+            <div>
+              <span id="verdictBadge" class="inline-block px-4 py-1 rounded-full text-base font-extrabold tracking-wide uppercase"></span>
+              <h2 id="verdictTitle" class="text-2xl sm:text-3xl font-extrabold mt-1"></h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="speakBtn"
+              type="button"
+              class="focus-ring px-4 py-2.5 rounded-xl bg-white/90 hover:bg-white border-2 border-slate-300 text-base font-bold text-slate-900 flex items-center gap-2"
+            >
+              <span aria-hidden="true">🔊</span> Read Aloud
+            </button>
+          </div>
+        </div>
+
+        <p id="verdictExplanation" class="text-xl sm:text-2xl leading-relaxed font-medium"></p>
+
+        <div id="actionBox" class="rounded-2xl p-5 border-2">
+          <p class="text-sm uppercase tracking-wider font-extrabold mb-1">What You Should Do Next</p>
+          <p id="verdictAction" class="text-xl font-bold leading-snug"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-medium opacity-80 pt-1">
+          <span id="verdictMeta"></span>
+          <span id="verdictModeNote"></span>
+        </div>
+      </div>
+
+      <!-- Demo Comparison Mode Panel -->
+      <div id="comparisonPanel" class="hidden bg-white rounded-3xl border-2 border-slate-300 p-6 sm:p-7 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+          <div>
+            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">
+              Demo Comparison: Fine-Tuned Adaption Model vs Base Model
+            </h3>
+            <p class="text-base text-slate-600">
+              Evaluated against the Autoscientist 3-part rubric: Accuracy, Elderly Clarity, and Conciseness (&lt;3 sentences).
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Fine-Tuned Column -->
+          <div class="rounded-2xl border-2 border-blue-500 bg-blue-50/50 p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-full bg-blue-700 text-white text-sm font-bold">
+                Adaption Fine-Tuned (&lt;3B)
+              </span>
+              <span id="compFtLatency" class="text-sm font-bold text-blue-900"></span>
+            </div>
+            <p id="compFtRaw" class="text-lg leading-relaxed text-slate-900 bg-white rounded-xl p-4 border border-blue-200"></p>
+            <ul id="compFtChecklist" class="text-sm font-semibold space-y-1.5 text-slate-800"></ul>
+          </div>
+
+          <!-- Base Model Column -->
+          <div class="rounded-2xl border-2 border-slate-300 bg-slate-50 p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-full bg-slate-700 text-white text-sm font-bold">
+                Untuned Base Model
+              </span>
+              <span id="compBaseLatency" class="text-sm font-bold text-slate-700"></span>
+            </div>
+            <p id="compBaseRaw" class="text-base leading-relaxed text-slate-700 bg-white rounded-xl p-4 border border-slate-200"></p>
+            <ul id="compBaseChecklist" class="text-sm font-semibold space-y-1.5 text-slate-700"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      kyc: "URGENT: Your SBI Bank KYC has expired today. Your account will be blocked in 2 hours. Update PAN immediately at http://sbi-kyc-verify-now.xyz",
+      bijli: "Namaste, aapka bijli bill pending hai. Aaj raat 9 baje aapka electricity connection kaat diya jayega. Turant call karein 9876543210 ya link par pay karein: http://bit.ly/bijli-pay-now",
+      callback: "Hello Mom, my phone fell in water and broke so I am texting from a friend's number. Please urgently send 8500 rupees to this UPI right now, I will call you tonight.",
+      delivery: "Your Amazon parcel #408-9921 is out for delivery today by 6 PM. Track your package at https://www.amazon.in/orders",
+      balance: "Dear Customer, INR 450.00 debited from A/c XX4821 on 01-Dec-26 at Apollo Pharmacy. Available balance: INR 18,420.50."
+    };
+
+    const messageInput = document.getElementById("messageInput");
+    const compareToggle = document.getElementById("compareToggle");
+    const checkBtn = document.getElementById("checkBtn");
+    const checkBtnText = document.getElementById("checkBtnText");
+    const clearBtn = document.getElementById("clearBtn");
+    const errorBanner = document.getElementById("errorBanner");
+    const resultSection = document.getElementById("resultSection");
+    const verdictCard = document.getElementById("verdictCard");
+    const verdictIcon = document.getElementById("verdictIcon");
+    const verdictBadge = document.getElementById("verdictBadge");
+    const verdictTitle = document.getElementById("verdictTitle");
+    const verdictExplanation = document.getElementById("verdictExplanation");
+    const actionBox = document.getElementById("actionBox");
+    const verdictAction = document.getElementById("verdictAction");
+    const verdictMeta = document.getElementById("verdictMeta");
+    const verdictModeNote = document.getElementById("verdictModeNote");
+    const comparisonPanel = document.getElementById("comparisonPanel");
+    const speakBtn = document.getElementById("speakBtn");
+    const statusBadge = document.getElementById("statusBadge");
+
+    const toggleSettingsBtn = document.getElementById("toggleSettingsBtn");
+    const settingsPanel = document.getElementById("settingsPanel");
+    const modeSelect = document.getElementById("modeSelect");
+    const finetunedModelInput = document.getElementById("finetunedModelInput");
+    const baseModelInput = document.getElementById("baseModelInput");
+    const hfTokenInput = document.getElementById("hfTokenInput");
+
+    let lastSpokenText = "";
+
+    toggleSettingsBtn.addEventListener("click", () => {
+      settingsPanel.classList.toggle("hidden");
+    });
+
+    document.querySelectorAll(".sample-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        messageInput.value = SAMPLES[key] || "";
+        messageInput.focus();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      messageInput.value = "";
+      resultSection.classList.add("hidden");
+      errorBanner.classList.add("hidden");
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      messageInput.focus();
+    });
+
+    speakBtn.addEventListener("click", () => {
+      if (!("speechSynthesis" in window) || !lastSpokenText) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(lastSpokenText);
+      utterance.rate = 0.92;
+      window.speechSynthesis.speak(utterance);
+    });
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) return;
+        const data = await res.json();
+        modeSelect.value = data.effective_mode || "demo";
+        finetunedModelInput.value = data.finetuned_model_id || "";
+        baseModelInput.value = data.base_model_id || "";
+
+        if (data.effective_mode === "demo") {
+          statusBadge.className = "inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-300";
+          statusBadge.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Demo Simulation Mode';
+        } else {
+          statusBadge.className = "inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300";
+          statusBadge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Live Model (${data.effective_mode})`;
+        }
+      } catch (_) {
+        statusBadge.textContent = "Offline";
+      }
+    }
+
+    function renderChecklist(ulEl, item) {
+      const checks = [
+        { ok: item.has_strict_tag, label: "Starts strictly with [SCAM] or [SAFE]" },
+        { ok: item.sentence_count > 0 && item.sentence_count <= 3, label: `Concise (${item.sentence_count} sentences, under 3)` },
+        { ok: !/SPF|DKIM|WHOIS|payload|credential-harvesting|pretexting|sandboxed|SSL certificate/i.test(item.raw_output), label: "Free of technical cybersecurity jargon" }
+      ];
+      ulEl.innerHTML = checks
+        .map((c) => `<li>${c.ok ? "✅" : "⚠️"} ${c.label}</li>`)
+        .join("");
+    }
+
+    function renderVerdict(data) {
+      const ft = data.finetuned;
+      const isScam = ft.verdict !== "SAFE";
+
+      resultSection.classList.remove("hidden");
+      errorBanner.classList.add("hidden");
+
+      if (isScam) {
+        verdictCard.className = "rounded-3xl border-4 border-red-500 bg-red-50 text-red-950 p-6 sm:p-8 shadow-sm space-y-5";
+        verdictIcon.className = "w-14 h-14 rounded-2xl bg-red-600 text-white flex items-center justify-center shrink-0";
+        verdictIcon.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>';
+        verdictBadge.className = "inline-block px-4 py-1 rounded-full text-base font-extrabold tracking-wide uppercase bg-red-600 text-white";
+        verdictBadge.textContent = `[${ft.verdict}] WARNING`;
+        verdictTitle.textContent = "This looks like a SCAM message";
+        actionBox.className = "rounded-2xl p-5 border-2 border-red-400 bg-white text-red-950";
+      } else {
+        verdictCard.className = "rounded-3xl border-4 border-emerald-500 bg-emerald-50 text-emerald-950 p-6 sm:p-8 shadow-sm space-y-5";
+        verdictIcon.className = "w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0";
+        verdictIcon.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+        verdictBadge.className = "inline-block px-4 py-1 rounded-full text-base font-extrabold tracking-wide uppercase bg-emerald-600 text-white";
+        verdictBadge.textContent = "[SAFE]";
+        verdictTitle.textContent = "This message appears SAFE";
+        actionBox.className = "rounded-2xl p-5 border-2 border-emerald-400 bg-white text-emerald-950";
+      }
+
+      verdictExplanation.textContent = ft.explanation;
+      verdictAction.textContent = ft.action_step;
+      verdictMeta.textContent = `Model: ${ft.model_id} • Response time: ${ft.latency_ms} ms`;
+      verdictModeNote.textContent = ft.simulated
+        ? "Running in Demo Simulation Mode (set your Hugging Face Model ID in .env or Model Settings for live weights)"
+        : `Live inference via ${ft.mode}`;
+
+      lastSpokenText = `${verdictTitle.textContent}. ${ft.explanation} What you should do next: ${ft.action_step}`;
+
+      if (data.base_model) {
+        const bm = data.base_model;
+        comparisonPanel.classList.remove("hidden");
+        document.getElementById("compFtLatency").textContent = `${ft.latency_ms} ms`;
+        document.getElementById("compFtRaw").textContent = ft.raw_output;
+        renderChecklist(document.getElementById("compFtChecklist"), ft);
+
+        document.getElementById("compBaseLatency").textContent = `${bm.latency_ms} ms`;
+        document.getElementById("compBaseRaw").textContent = bm.raw_output;
+        renderChecklist(document.getElementById("compBaseChecklist"), bm);
+      } else {
+        comparisonPanel.classList.add("hidden");
+      }
+    }
+
+    async function handleCheck() {
+      const text = messageInput.value.trim();
+      if (!text) {
+        errorBanner.textContent = "Please paste or type a message first before clicking Check Message.";
+        errorBanner.classList.remove("hidden");
+        messageInput.focus();
+        return;
+      }
+
+      checkBtn.disabled = true;
+      checkBtnText.textContent = "Checking carefully...";
+      errorBanner.classList.add("hidden");
+
+      const payload = {
+        message: text,
+        compare_base: compareToggle.checked,
+        mode: modeSelect.value || null,
+        finetuned_model_id: finetunedModelInput.value.trim() || null,
+        base_model_id: baseModelInput.value.trim() || null,
+        hf_token: hfTokenInput.value.trim() || null
+      };
+
+      try {
+        const res = await fetch("/analyze-message", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Something went wrong while checking the message.");
+        }
+        renderVerdict(data);
+      } catch (err) {
+        errorBanner.textContent = err.message;
+        errorBanner.classList.remove("hidden");
+      } finally {
+        checkBtn.disabled = false;
+        checkBtnText.textContent = "Check Message";
+      }
+    }
+
+    checkBtn.addEventListener("click", handleCheck);
+    loadHealth();
+  </script>
+</body>
+</html>
